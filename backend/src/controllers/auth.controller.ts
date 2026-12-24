@@ -1,0 +1,27 @@
+import type { RequestHandler, CookieOptions } from "express";
+import * as auth from "../services/auth.service.js";
+import { env } from "../config/env.js";
+const cookie: CookieOptions = {
+  httpOnly: true,
+  sameSite: "strict",
+  secure: env.NODE_ENV === "production",
+  path: "/",
+};
+function authenticate(action: "login" | "register"): RequestHandler {
+  return async (req, res) => {
+    const { token, user } = await auth[action](req.body);
+    res
+      .status(action === "register" ? 201 : 200)
+      .cookie("relay", token, { ...cookie, maxAge: 3600000 })
+      .json(user);
+  };
+}
+export const register = authenticate("register");
+export const login = authenticate("login");
+export const me: RequestHandler = async (_, res) => {
+  res.json(await auth.me(res.locals.claims));
+};
+export const logout: RequestHandler = async (_, res) => {
+  await auth.logout(res.locals.claims);
+  res.clearCookie("relay", cookie).sendStatus(204);
+};

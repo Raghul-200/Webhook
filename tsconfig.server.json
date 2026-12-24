@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["shared", "services"],
+  "compilerOptions": { "outDir": "dist", "rootDir": "." }
+}

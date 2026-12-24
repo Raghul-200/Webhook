@@ -1,0 +1,10 @@
+{
+  "name": "@ledgerly/order-service",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "cd ../.. && node dist/services/order/server.js",
+    "dev": "cd ../.. && npm run order",
+    "migrate": "cd ../.. && npm run order -- --migrate"
+  }
+}

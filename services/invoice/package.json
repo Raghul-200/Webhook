@@ -1,0 +1,10 @@
+{
+  "name": "@ledgerly/invoice-service",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "cd ../.. && node dist/services/invoice/server.js",
+    "dev": "cd ../.. && npm run invoice",
+    "migrate": "cd ../.. && npm run invoice -- --migrate"
+  }
+}

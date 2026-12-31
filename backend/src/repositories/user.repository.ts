@@ -16,6 +16,14 @@ export const create = (name: string, email: string, hash: string) =>
   );
 export const byEmail = (email: string) =>
   one<StoredUser>("SELECT * FROM relay_users WHERE email=$1", [email]);
+export const recordLogin = (id: string, version: number) =>
+  one<SessionUser>(
+    `UPDATE relay_users
+     SET last_login_at = now(), login_count = login_count + 1
+     WHERE id = $1 AND session_version = $2
+     RETURNING id, name, email, session_version`,
+    [id, version],
+  );
 export const current = ({ sub, v }: Claims) =>
   one<User>(
     "SELECT id,name,email FROM relay_users WHERE id=$1 AND session_version=$2",

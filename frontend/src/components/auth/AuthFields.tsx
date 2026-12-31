@@ -4,12 +4,6 @@ export function AuthFields({ register }: { register: boolean }) {
   const [show, setShow] = useState(false);
   return (
     <>
-      {" "}
-      <p>
-        {register
-          ? "Enter your details to get started."
-          : "Sign in to your account."}
-      </p>
       {register && (
         <TextField
           label="Full name"

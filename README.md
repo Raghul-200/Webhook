@@ -8,11 +8,17 @@ This machine already has backend/.env and frontend/.env. For a fresh checkout co
 
     node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 
-If the existing local PostgreSQL cluster is stopped, run this in PowerShell from the root.
+Check that PostgreSQL is running on the port in backend/.env. This setup uses webhook_login on port 5432.
 
-    & 'C:\Program Files\PostgreSQL\18\bin\pg_ctl.exe' -D .pgdata -l pg.log -o "-p 55439 -h 127.0.0.1" start
+Run both servers with npm.cmd run dev. For separate terminals use npm.cmd run frontend and npm.cmd run backend instead. Stop development with Ctrl+C.
 
-Run both servers with npm.cmd run dev. To use separate terminals run npm.cmd run frontend and npm.cmd run backend instead. Open http://127.0.0.1:5173/login or http://127.0.0.1:5173/register. Vite proxies /api to Express on port 3000. Stop development with Ctrl+C.
+| Page | Browser URL | Express API |
+| --- | --- | --- |
+| Login | http://localhost:5173/webhook/login | POST http://localhost:3000/webhook/login |
+| Register | http://localhost:5173/webhook/register | POST http://localhost:3000/webhook/register |
+| Home | http://localhost:5173/webhook/home | GET http://localhost:3000/webhook/home |
+
+Vite loads the browser URLs from frontend/.env. It forwards JSON requests to VITE_API_BASE_URL so the JWT cookie stays on the same origin. Express reads the API paths from backend/.env. Keep the paths and ports aligned between both files. Restart both servers after configuration changes. The home page is intentionally blank. Signed-out visitors are redirected to login.
 
 ## Verification
 

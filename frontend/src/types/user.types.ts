@@ -3,4 +3,4 @@ export interface User {
   email: string;
   id?: string;
 }
-export type AuthAction = "me" | "login" | "register" | "logout";
+export type AuthAction = "home" | "login" | "register" | "logout";

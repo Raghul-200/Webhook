@@ -23,7 +23,7 @@ function signIn({ id, name, email, session_version: v }: SessionUser) {
     expiresIn: "1h",
     algorithm: "HS256",
   });
-  return { token, user: { name, email } };
+  return { token, userId: id, user: { name, email } };
 }
 export async function register(body: unknown) {
   const result = registration.safeParse(body);
@@ -55,7 +55,10 @@ export async function login(body: unknown) {
   const candidate = await derive(password, salt);
   if (!user || !timingSafeEqual(candidate, Buffer.from(hash, "hex")))
     throw new ApiError(401, "Incorrect email or password.");
-  return signIn(user);
+  const updated = await users.recordLogin(user.id, user.session_version);
+  if (!updated)
+    throw new ApiError(401, "Session changed. Please sign in again.");
+  return signIn(updated);
 }
 
 export function verify(token?: string): Claims | null {

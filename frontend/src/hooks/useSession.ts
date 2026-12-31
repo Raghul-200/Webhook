@@ -1,67 +1,51 @@
 import { useState, useEffect, type FormEvent } from "react";
 import { request } from "../api/auth.api";
-import type { User } from "../types/user.types";
-export function useSession(register: boolean) {
-  const [user, setUser] = useState<User | null | undefined>(undefined);
+import { paths } from "../utils/routes";
+
+export function useHomeSession() {
+  useEffect(() => {
+    let active = true;
+    async function check() {
+      try {
+        const user = await request("home");
+        if (active && !user) location.replace(paths.login);
+      } catch {
+        if (active) location.replace(paths.login);
+      }
+    }
+    void check();
+    const timer = setInterval(check, 60000);
+    window.addEventListener("focus", check);
+    return () => {
+      active = false;
+      clearInterval(timer);
+      window.removeEventListener("focus", check);
+    };
+  }, []);
+}
+
+export function useAuthForm(register: boolean) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const heading = user
-    ? "Your account"
-    : register
-      ? "Create account"
-      : "Welcome back";
-
-  function display(account: User | null) {
-    setUser(account);
-    const path = account
-      ? "/account"
-      : register && !user
-        ? "/register"
-        : "/login";
-    history.replaceState(null, "", path);
-  }
-  useEffect(() => {
-    request("me")
-      .then(display)
-      .catch(() => {
-        setUser(null);
-        setError("Could not connect to the server.");
-      });
-  }, []);
-  useEffect(() => {
-    document.title = heading;
-    if (!user) return;
-    const refresh = () =>
-      request("me")
-        .then(display)
-        .catch(() => setError("Could not refresh session."));
-    const timer = setInterval(refresh, 60000);
-    window.addEventListener("focus", refresh);
-    return () => {
-      clearInterval(timer);
-      window.removeEventListener("focus", refresh);
-    };
-  }, [user]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
     setBusy(true);
     setError("");
     try {
       const data = Object.fromEntries(new FormData(event.currentTarget));
-      display(
-        await request(user ? "logout" : register ? "register" : "login", data),
-      );
+      const user = await request(register ? "register" : "login", data);
+      if (!user) throw Error("Could not start your session. Please try again.");
+      location.replace(paths.home);
     } catch (err) {
       setError(
         !(err instanceof Error) || err instanceof TypeError
           ? "Connection failed. Try again."
           : err.message,
       );
-    } finally {
       setBusy(false);
     }
   }
-
-  return { user, heading, error, busy, submit };
+  return { error, busy, submit };
 }

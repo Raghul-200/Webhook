@@ -1,1 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36"><path fill="#b64929" d="M0 28 14 5h9L9 28zm13 0L26 7l5 8-8 13zm14 0 6-10 3 10z"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <g id="arm" fill="none" stroke="#254de7" stroke-width="4.2" stroke-linecap="round">
+    <path d="M32.5 13A8.6 8.6 0 1 0 19.7 19L12 32"/>
+    <circle cx="12" cy="32" r="2" fill="#254de7"/>
+  </g>
+  <use href="#arm" transform="rotate(120 24 25)"/>
+  <use href="#arm" transform="rotate(240 24 25)"/>
+</svg>

@@ -9,7 +9,8 @@ const cookie: CookieOptions = {
 };
 function authenticate(action: "login" | "register"): RequestHandler {
   return async (req, res) => {
-    const { token, user } = await auth[action](req.body);
+    const { token, user, userId } = await auth[action](req.body);
+    res.locals.userId = userId;
     res
       .status(action === "register" ? 201 : 200)
       .cookie("relay", token, { ...cookie, maxAge: 3600000 })

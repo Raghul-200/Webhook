@@ -3,7 +3,7 @@ import helmet from "helmet";
 import routes from "./routes/index.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { notFound } from "./middleware/notFound.js";
-import { env } from "./config/env.js";
+import { env, webhook } from "./config/env.js";
 export const app = express();
 app.use(
   helmet({
@@ -14,11 +14,23 @@ app.use(
     },
   }),
 );
-app.use(["/api/v1", "/api"], express.json({ limit: "8kb" }), routes);
 if (env.NODE_ENV === "production") {
   app.use(express.static("../frontend/dist"));
-  app.get(["/login", "/register", "/account"], (_, res) =>
-    res.sendFile("index.html", { root: "../frontend/dist" }),
+  app.get(
+    [
+      webhook.login.pathname,
+      webhook.register.pathname,
+      webhook.home.pathname,
+      "/login",
+      "/register",
+      "/account",
+    ],
+    (req, res, next) => {
+      res.vary("Accept");
+      if (!req.get("accept")?.includes("text/html")) return next();
+      res.sendFile("index.html", { root: "../frontend/dist" });
+    },
   );
 }
+app.use(express.json({ limit: "8kb" }), routes);
 app.use(notFound, errorHandler);

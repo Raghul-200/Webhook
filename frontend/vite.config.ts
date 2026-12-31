@@ -8,16 +8,12 @@ export default defineConfig(({ mode }) => {
     server: {
       host: "127.0.0.1",
       port: 5173,
-      proxy: Object.fromEntries(
-        ["order", "invoice"].map((k, i) => [
-          "/" + k + "-api",
-          {
-            target:
-              env[k.toUpperCase() + "_URL"] || "http://127.0.0.1:" + (4001 + i),
-            rewrite: (p: string) => p.replace("/" + k + "-api", "/api/v1"),
-          },
-        ]),
-      ),
+      proxy: {
+        "/api/v1/": {
+          target: env.GATEWAY_URL || "http://127.0.0.1:3000",
+          changeOrigin: true,
+        },
+      },
     },
   };
 });

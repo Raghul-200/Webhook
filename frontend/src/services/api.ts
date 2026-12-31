@@ -1,9 +1,5 @@
 import type { Doc } from "../types/records";
-export const url = (path: string) =>
-  "/" +
-  (/^(invoices|settings|invoice-summary)/.test(path) ? "invoice" : "order") +
-  "-api/" +
-  path.replace(/^(order|invoice)-summary/, "summary");
+export const url = (path: string) => "/api/v1/" + path;
 export async function api<T = Doc>(
   path: string,
   body?: unknown,

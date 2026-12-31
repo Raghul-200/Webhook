@@ -32,7 +32,7 @@ The seed writes fictional customers, orders and payments to the configured datab
 
 After installing dependencies at the root, you can also run `npm --prefix services/order run dev` and `npm --prefix services/invoice run dev` separately. Each service package offers `dev`, `migrate` and `start` scripts. Run the root build before using `start`. Both packages use the root lockfile and shared code.
 
-Copy the respective .env.example files to .env for overrides. Shell variables take precedence. ORDER_DB and INVOICE_DB default to orders.db and invoices.db relative to the working directory. Parent directories must exist. Set ORDER_PORT and INVOICE_PORT independently. The invoice process reads ORDER_URL and TIMEOUT_MS (5000 by default). The Vite proxy reads ORDER_URL and INVOICE_URL. Use origin URLs without a trailing slash. ORIGIN controls direct browser CORS access in each service. The supplied UI uses same-origin proxy routes. Use Ctrl+C to stop a process or the combined launcher. SIGTERM and SIGINT close listeners and database handles.
+Copy the respective .env.example files to .env for overrides. Shell variables take precedence. ORDER_DB and INVOICE_DB default to orders.db and invoices.db relative to the working directory. Parent directories must exist. Set ORDER_PORT and INVOICE_PORT independently. The invoice process reads ORDER_URL and TIMEOUT_MS (5000 by default). Start the API gateway separately with npm start in its directory before opening the UI. Vite proxies /api/v1/ to GATEWAY_URL (default http://127.0.0.1:3000) from frontend/.env. Use origin URLs without a trailing slash. ORIGIN controls direct browser CORS access in each service. The supplied UI uses same-origin proxy routes. Use Ctrl+C to stop a process or the combined launcher. SIGTERM and SIGINT close listeners and database handles.
 
 ## Checks
 
@@ -59,8 +59,7 @@ node dist/services/invoice/server.js
 Keep node_modules in the working directory for the embedded PDF font. Pass --migrate to either entry point for migration only. Keep data outside replaceable build directories, on separate persistent paths. Configure a process supervisor to restart each service independently. For the static frontend, serve frontend/dist with index.html as the SPA fallback. Example Nginx locations inside a **private, loopback-only** server block with root pointing to that directory are below.
 
 ```nginx
-location /order-api/ { proxy_pass http://127.0.0.1:4001/api/v1/; }
-location /invoice-api/ { proxy_pass http://127.0.0.1:4002/api/v1/; }
+location /api/v1/ { proxy_pass http://127.0.0.1:3000; }
 location / { try_files $uri $uri/ /index.html; }
 ```
 

@@ -1,14 +1,18 @@
 import { useState, useEffect, type FormEvent } from "react";
 import { request } from "../api/auth.api";
 import { paths } from "../utils/routes";
+import type { User } from "../types/user.types";
 
 export function useHomeSession() {
+  const [session, setSession] = useState<User | null>(null);
   useEffect(() => {
     let active = true;
     async function check() {
       try {
         const user = await request("home");
-        if (active && !user) location.replace(paths.login);
+        if (!active) return;
+        if (!user) location.replace(paths.login);
+        else setSession(user);
       } catch {
         if (active) location.replace(paths.login);
       }
@@ -22,6 +26,7 @@ export function useHomeSession() {
       window.removeEventListener("focus", check);
     };
   }, []);
+  return session;
 }
 
 export function useAuthForm(register: boolean) {

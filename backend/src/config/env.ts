@@ -9,6 +9,12 @@ export const env = z
     WEBHOOK_LOGIN_URL: z.url().optional(),
     WEBHOOK_REGISTER_URL: z.url().optional(),
     WEBHOOK_HOME_URL: z.url().optional(),
+    LOCAL_VERIFICATION_PORT: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(65535)
+      .default(4000),
     NODE_ENV: z
       .enum(["development", "production", "test"])
       .default("development"),

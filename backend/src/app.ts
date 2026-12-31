@@ -32,5 +32,6 @@ if (env.NODE_ENV === "production") {
     },
   );
 }
+app.use("/webhook/projects", express.json({ limit: "64kb" }));
 app.use(express.json({ limit: "8kb" }), routes);
 app.use(notFound, errorHandler);

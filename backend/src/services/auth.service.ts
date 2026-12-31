@@ -6,6 +6,8 @@ import * as users from "../repositories/user.repository.js";
 import { credentials, registration } from "../validators/user.validator.js";
 import type { SessionUser, Claims } from "../types/user.types.js";
 
+export const sessionSeconds = 7 * 24 * 60 * 60;
+
 function derive(password: string, salt: string) {
   return new Promise<Buffer>((resolve, reject) =>
     scrypt(
@@ -20,7 +22,7 @@ function derive(password: string, salt: string) {
 function signIn({ id, name, email, session_version: v }: SessionUser) {
   const token = jwt.sign({ v }, env.JWT_SECRET, {
     subject: id,
-    expiresIn: "1h",
+    expiresIn: sessionSeconds,
     algorithm: "HS256",
   });
   return { token, userId: id, user: { name, email } };

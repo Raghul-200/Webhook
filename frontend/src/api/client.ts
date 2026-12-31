@@ -6,19 +6,20 @@ const base = new URL(
 export async function requestJson<T>(
   path: string,
   data?: object,
+  method = data ? "POST" : "GET",
 ): Promise<T | null> {
   const response = await fetch(
     base + path,
     data
       ? {
-          method: "POST",
+          method,
           headers: {
             Accept: "application/json",
             "Content-Type": "application/json",
           },
           body: JSON.stringify(data),
         }
-      : { headers: { Accept: "application/json" } },
+      : { method, headers: { Accept: "application/json" } },
   );
   if (response.status === 204 || (path === "/home" && response.status === 401))
     return null;

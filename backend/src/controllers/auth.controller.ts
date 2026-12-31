@@ -13,7 +13,7 @@ function authenticate(action: "login" | "register"): RequestHandler {
     res.locals.userId = userId;
     res
       .status(action === "register" ? 201 : 200)
-      .cookie("relay", token, { ...cookie, maxAge: 3600000 })
+      .cookie("relay", token, { ...cookie, maxAge: auth.sessionSeconds * 1000 })
       .json(user);
   };
 }

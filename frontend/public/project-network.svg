@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="360" height="164" viewBox="0 0 360 164" fill="none">
+  <defs>
+    <pattern id="grid" width="16" height="16" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r=".9" fill="#a7bff6"/>
+    </pattern>
+    <linearGradient id="fade"><stop stop-color="white" stop-opacity="0"/><stop offset=".42" stop-color="white"/></linearGradient>
+    <mask id="edge"><rect width="360" height="164" fill="url(#fade)"/></mask>
+    <linearGradient id="top" x1="0" x2=".8" y1="0" y2="1">
+      <stop stop-color="#88baff"/><stop offset=".45" stop-color="#487aff"/><stop offset="1" stop-color="#254ae7"/>
+    </linearGradient>
+    <linearGradient id="side">
+      <stop stop-color="#5080ff"/><stop offset=".46" stop-color="#254bea"/><stop offset=".53" stop-color="#1437c1"/><stop offset=".98" stop-color="#315bfa"/>
+    </linearGradient>
+    <linearGradient id="ice"><stop stop-color="#ebf4ff"/><stop offset=".55" stop-color="#b5caff"/><stop offset="1" stop-color="#dceaff"/></linearGradient>
+    <filter id="shadow" x="-50%" y="-60%" width="200%" height="240%">
+      <feDropShadow dx="0" dy="7" stdDeviation="6" flood-color="#4062dd" flood-opacity=".21"/>
+    </filter>
+    <path id="surface" d="M-51 -6 -11 -28Q0 -34 11 -28L51 -6Q62 0 51 6L11 28Q0 34 -11 28L-51 6Q-62 0 -51 -6Z"/>
+    <path id="base" d="M-56.5 0V10Q-56.5 13-51 16L-11 38Q0 44 11 38L51 16Q56.5 13 56.5 10V0Z"/>
+    <g id="layer" stroke="#9ebdff" stroke-width="1">
+      <use xlink:href="#base" fill="url(#ice)"/>
+      <use xlink:href="#surface" fill="#f4f9ff"/>
+    </g>
+    <g id="chip">
+      <rect x="-21" y="-18" width="42" height="42" rx="11" fill="url(#ice)" stroke="#95b3f9"/>
+      <rect x="-21" y="-21" width="42" height="42" rx="11" fill="white" stroke="#b6ceff"/>
+    </g>
+    <g id="arm" stroke="white" stroke-width="4.3" stroke-linecap="round">
+      <path d="M32.5 13A8.6 8.6 0 1 0 19.7 19L12 32"/>
+      <circle cx="12" cy="32" r="2" fill="white"/>
+    </g>
+    <g id="pin"><circle r="4" fill="#fff" stroke="#80a6ff"/><circle r="2" fill="#3562fa"/></g>
+  </defs>
+  <g mask="url(#edge)">
+    <rect width="360" height="164" fill="url(#grid)" opacity=".55"/>
+    <g stroke="#adc7ff" stroke-width="1.2">
+      <path d="M-5 84H57Q68 84 68 73V57Q68 46 79 46H113Q124 46 124 57V70Q124 81 135 81H181M204 82H278Q290 82 290 70V46Q290 34 302 34H370"/>
+      <path d="M218 92H251Q263 92 263 104V113Q263 125 275 125H378M176 91H118Q106 91 106 103V118Q106 130 94 130H-4"/>
+      <path opacity=".6" d="M214 -8V18Q214 30 226 30H244Q256 30 256 42V53Q256 65 268 65H366M78 -5V10Q78 22 90 22H148Q160 22 160 34V46M149 108V136Q149 148 137 148H119Q107 148 107 160V170M215 111V135Q215 147 227 147H239Q251 147 251 159V168"/>
+    </g>
+    <path d="M93 46H113Q124 46 124 57V70Q124 81 135 81H159M225 92H251Q263 92 263 104V113Q263 125 275 125H304" stroke="#5988ff" stroke-width="1.7"/>
+    <use xlink:href="#pin" x="106" y="111"/><use xlink:href="#pin" x="290" y="55"/><use xlink:href="#pin" x="128" y="22"/>
+    <use xlink:href="#pin" x="124" y="64"/><use xlink:href="#pin" x="263" y="108"/>
+    <g filter="url(#shadow)">
+      <use xlink:href="#layer" x="194" y="94"/>
+      <use xlink:href="#layer" x="194" y="77"/>
+      <use xlink:href="#base" x="194" y="59" fill="url(#side)" stroke="#214fe0"/>
+      <use xlink:href="#surface" x="194" y="59" fill="url(#top)" stroke="#99c0ff" stroke-width="1.4"/>
+    </g>
+    <g transform="translate(194 59) scale(1.31 .86) translate(-24 -25)">
+      <use xlink:href="#arm"/><use xlink:href="#arm" transform="rotate(120 24 25)"/><use xlink:href="#arm" transform="rotate(240 24 25)"/>
+    </g>
+    <g stroke="#3664f6" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">
+      <g transform="translate(89 46)">
+        <use xlink:href="#chip" filter="url(#shadow)"/>
+        <path d="M-6 -5 -11 0 -6 5M6 -5 11 0 6 5M2 -8 -2 8"/>
+      </g>
+      <g transform="translate(306 120)">
+        <use xlink:href="#chip" filter="url(#shadow)"/>
+        <ellipse cy="-7" rx="9" ry="3.5"/><path d="M-9 -7V7C-9 12 9 12 9 7V-7M-9 0C-9 5 9 5 9 0"/>
+      </g>
+    </g>
+  </g>
+</svg>

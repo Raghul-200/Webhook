@@ -4,7 +4,12 @@ import { readFile } from "node:fs/promises";
 export const db = new pg.Pool({ connectionString: env.DATABASE_URL });
 db.on("error", (err) => console.error(err.message));
 export async function initialize() {
-  for (const file of ["001_initial_schema.sql", "002_login_activity.sql"]) {
+  for (const file of [
+    "001_initial_schema.sql",
+    "002_login_activity.sql",
+    "003_projects.sql",
+    "004_domain_verification.sql",
+  ]) {
     const url = new URL("../../src/db/migrations/" + file, import.meta.url);
     await db.query(await readFile(url, "utf8"));
   }

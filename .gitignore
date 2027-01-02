@@ -3,3 +3,7 @@ dist
 *.db*
 .env
 coverage
+.hookbridge*.json
+.env.*
+!.env.example
+.hookbridge.log

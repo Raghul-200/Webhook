@@ -8,12 +8,12 @@ for (const k of ["order", "invoice"])
 const { db: o } = orders(
   process.env.ORDER_DB || "orders.db",
   "http://localhost:5173",
+  { HOOKBRIDGE_ENABLED: "false" },
 );
 const { db: b } = invoices(
   process.env.INVOICE_DB || "invoices.db",
   "http://localhost:5173",
-  "",
-  5000,
+  { HOOKBRIDGE_ENABLED: "false" },
 );
 if (
   o.all("SELECT id FROM customers LIMIT 1").length ||

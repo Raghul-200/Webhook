@@ -304,11 +304,8 @@ export function InvoiceForm() {
     nav = useNavigate(),
     { notify } = useContext(Context),
     { run, busy, message } = useAction();
-  const orders = useChoices("orders?status=COMPLETED"),
-    bills = useChoices("invoices");
-  const eligible = orders.rows.filter(
-    (o) => o.total > 0 && !bills.rows.some((b) => b.orderId === o.id),
-  );
+  const orders = useChoices("invoices/eligible-orders");
+  const eligible = orders.rows;
   const [orderId, pick] = useState(Number(params.get("orderId")));
   const [dueDate, set] = useState(
     new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10),
@@ -317,7 +314,7 @@ export function InvoiceForm() {
     <>
       <Heading
         name="New invoice"
-        sub="Choose a completed order to generate a draft invoice."
+        sub="Choose an order received by webhook. Billing details reflect the customer at order completion."
       />
       <form
         className="box compact"
@@ -355,17 +352,23 @@ export function InvoiceForm() {
             onChange={(e) => set(e.target.value)}
           />
         </label>
-        {orders.loaded && bills.loaded && !eligible.length && (
-          <p>No uninvoiced completed orders with a positive balance.</p>
-        )}
-        {(orders.error || bills.error) && (
-          <Wait error={orders.error || bills.error} />
-        )}
+        {orders.loaded &&
+          (!eligible.length ||
+            (!!orderId && !eligible.some((o) => o.id === orderId))) && (
+            <p role="status">
+              No eligible delivery for this order. Check that its webhook
+              included customer details and that it hasn't been invoiced.
+            </p>
+          )}
+        {orders.error && <Wait error={orders.error} />}
+        <button type="button" onClick={orders.reload} disabled={busy}>
+          Refresh orders
+        </button>
         {message}
         <button
           className="primary"
           disabled={
-            busy || !bills.loaded || !eligible.some((o) => o.id === orderId)
+            busy || !orders.loaded || !eligible.some((o) => o.id === orderId)
           }
         >
           Generate invoice

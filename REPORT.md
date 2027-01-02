@@ -1,3 +1,5 @@
+> Historical report. For current webhook-only invoice generation see [the integration guide](HOOKBRIDGE_FLOW.md).
+
 # Webhook Testing Application — MVC refactor
 
 Ledgerly remains a standalone customer, order and invoice application. The delivery system and webhook endpoints are reserved for a later integration.

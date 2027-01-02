@@ -1,3 +1,4 @@
+import type { Events } from "../../../shared/bridge.js";
 import type { Store } from "../../../shared/db.js";
 import { draft, calculate, check, now } from "../../../shared/model.js";
 import type { OrderModel } from "../models/order.model.js";
@@ -15,6 +16,7 @@ export class OrderService {
     private transaction: Pick<Store, "write">,
     private readonly orders: OrderModel,
     private customers: CustomerModel,
+    private hooks?: Events,
   ) {}
   list(query: Parameters<OrderModel["list"]>[0]) {
     return this.orders.list(query);
@@ -60,7 +62,7 @@ export class OrderService {
   }
   transition(id: number, action: OrderAction, input: unknown) {
     const { version } = transitionInput.parse(input ?? {});
-    return this.transaction.write(() => {
+    const result = this.transaction.write(() => {
       const old = this.orders.header(id),
         { from, to } = actions[action];
       check(
@@ -78,7 +80,11 @@ export class OrderService {
           ? "Processing started"
           : "Order " + to.toLowerCase(),
       );
-      return this.orders.get(id);
+      const order = this.orders.get(id);
+      if (action === "complete") this.hooks?.complete(order);
+      return order;
     });
+    if (action === "complete") void this.hooks?.flush();
+    return result;
   }
 }

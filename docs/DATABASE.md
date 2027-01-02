@@ -33,3 +33,9 @@ The source order reference has no cross-database foreign key. The invoice header
 - Financial columns are currency, subtotal, discount, tax, total, notes, createdAt and updatedAt. Total equals subtotal minus discount plus tax. Line columns are name, description, quantity, unitPrice, discount, taxRate and lineTotal. CHECK constraints bound amounts, quantities, discounts, statuses and rates. All business fields are required except issueDate and the initial previous status.
 - Event fields are previous, status, description and createdAt. Update and delete triggers protect both append-only history tables. Indexes cover line and history parent IDs, status with document ID, and UTC creation date. Search substrings can require a scan.
 - Stop both services before offline backups. Keep each database with its WAL and shared memory files if present, or use SQLite's online backup facility for each file. Restore a consistent pair to avoid orphaned references.
+
+## HookBridge migration 2
+
+Both services append a STRICT publications table. Its integer id is the local recovery handle. A unique (event, orderId) pair identifies one domain fact and a unique idempotencyKey identifies its publication. The row stores serialized data, correlationId, optional causationId, creation and last-attempt timestamps, status, optional backend eventId and redacted failure. Local history and publication share the write transaction. Network I/O follows commit.
+
+Invoice also adds completed_orders, keyed by orderId with unique eventId, correlationId, validated data and processedAt. This row doubles as the durable inbox and the source snapshot. Retain it across restarts and replays. Restore paired databases consistently and isolate different test datasets in separate projects and destinations. Reusing order IDs after resetting only one service can associate an old snapshot with a different order. No automatic deletion, historical backfill or downgrade migration is included.

@@ -20,7 +20,11 @@ export const origin = httpOrigin.default("http://localhost:5173");
 export const key = z.coerce.number().int().positive().safe();
 export const send = (r: Response, data: unknown, status = 200) =>
   r.status(status).json({ data });
-export function api(db: Store, allowed: string) {
+export function api(
+  db: Store,
+  allowed: string,
+  mount?: (app: Express) => void,
+) {
   const app = express();
   app.use(
     helmet(),
@@ -54,8 +58,9 @@ export function api(db: Store, allowed: string) {
       limit: 600,
       message: { error: "Too many requests" },
     }),
-    express.json({ limit: "256kb" }),
   );
+  mount?.(app);
+  app.use(express.json({ limit: "256kb" }));
   app.get("/health", (_, r) => {
     db.one("SELECT count(*) FROM sqlite_master");
     send(r, { ok: true });
@@ -90,11 +95,35 @@ export function finish(app: Express) {
   app.use(handler);
   return app;
 }
-export function start(app: Express, db: Store, port: number) {
+export async function start(
+  app: Express,
+  db: Store,
+  port: number,
+  hooks?: import("./bridge.js").Events,
+  host = "127.0.0.1",
+) {
   if (process.argv.includes("--migrate")) return db.db.close();
-  const server = app.listen(port, "127.0.0.1", () =>
-    console.log(JSON.stringify({ port, ready: true })),
+  if (process.argv.includes("--recover")) {
+    try {
+      if (!hooks) throw Error("Enable HookBridge before recovery");
+      const id = Number(process.argv[process.argv.indexOf("--recover") + 1]);
+      if (!Number.isSafeInteger(id) || id <= 0)
+        throw Error("Provide a publication row ID");
+      await hooks.recover(id);
+    } finally {
+      db.db.close();
+    }
+    return;
+  }
+  void hooks?.flush();
+  const server = app.listen(port, host, () =>
+    console.log(JSON.stringify({ host, port, ready: true })),
   );
   for (const signal of ["SIGINT", "SIGTERM"])
-    process.once(signal, () => server.close(() => db.db.close()));
+    process.once(signal, () =>
+      server.close(async () => {
+        await hooks?.flush();
+        db.db.close();
+      }),
+    );
 }

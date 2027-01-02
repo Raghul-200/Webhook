@@ -5,6 +5,7 @@ export function invoiceRoutes(c: InvoiceController) {
   router.get("/summary", c.summary);
   router.route("/settings").get(c.settings).patch(c.configure);
   router.route("/invoices").get(c.list).post(c.create);
+  router.get("/invoices/eligible-orders", c.eligible);
   router.get("/invoices/by-order/:id", c.byOrder);
   router.get("/invoices/:id", c.get);
   router.get("/invoices/:id/history", c.history);

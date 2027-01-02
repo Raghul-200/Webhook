@@ -3,8 +3,7 @@ import request from "supertest";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createServer, type Server, type RequestListener } from "node:http";
-import type { AddressInfo } from "node:net";
+import { setupRelay } from "./relay.js";
 import { orders } from "../services/order/app.js";
 import { invoices } from "../services/invoice/app.js";
 import { calculate, now } from "../shared/model.js";
@@ -36,30 +35,20 @@ const input = { orderId: 1, dueDate: now().slice(0, 10) };
 let dir: string,
   order: ReturnType<typeof orders>,
   bill: ReturnType<typeof invoices>,
-  server: Server;
-async function start(handler?: RequestListener, timeout = 2000) {
-  order = orders(join(dir, "o.db"), origin);
-  server = createServer(handler || order.app);
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  bill = invoices(
+  stop: () => Promise<void>;
+async function start() {
+  ({ order, bill, stop } = await setupRelay(
+    join(dir, "o.db"),
     join(dir, "b.db"),
     origin,
-    "http://127.0.0.1:" + (server.address() as AddressInfo).port,
-    timeout,
-  );
-}
-function stop() {
-  server.close();
-  server.closeAllConnections();
-  order.db.db.close();
-  bill.db.db.close();
+  ));
 }
 beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), "ledger-"));
   await start();
 });
-afterEach(() => {
-  stop();
+afterEach(async () => {
+  await stop();
   rmSync(dir, { recursive: true });
 });
 const O = () => request(order.app),
@@ -75,6 +64,7 @@ async function complete() {
     await O()
       .post(o + "/1/" + a)
       .expect(200);
+  await order.hooks?.flush();
 }
 test("rounds half up per line after discounts", () => {
   expect(calculate(draft.items)).toMatchObject({
@@ -164,7 +154,7 @@ test("history write failure rolls back header and items", async () => {
     expect(order.db.all("SELECT * FROM " + t)).toHaveLength(0);
 });
 test("missing, draft and invalid invoice input", async () => {
-  await B().post(b).send(input).expect(404);
+  await B().post(b).send(input).expect(409);
   await create();
   await B().post(b).send(input).expect(409);
   await B()
@@ -176,13 +166,13 @@ test("missing, draft and invalid invoice input", async () => {
     .send({ ...input, total: 1 })
     .expect(400);
 });
-test("only one concurrent creation succeeds, including after cancellation", async () => {
+test("automatic draft prevents concurrent recreation, including after cancellation", async () => {
   await complete();
   const results = await Promise.all(
     Array.from({ length: 5 }, () => B().post(b).send(input)),
   );
   expect(results.map((r) => r.status).sort()).toEqual([
-    201, 409, 409, 409, 409,
+    409, 409, 409, 409, 409,
   ]);
   await B()
     .post(b + "/1/cancel")
@@ -199,7 +189,9 @@ test("full workflow, snapshot isolation, PDF, payment and reboot", async () => {
     .patch(o + "/1")
     .send({ version: 4, notes: "bad" })
     .expect(409);
-  await B().post(b).send(input).expect(201);
+  await B()
+    .get(b + "/by-order/1")
+    .expect(200);
   await O()
     .patch(c + "/1")
     .send({ name: "Changed" })
@@ -228,11 +220,10 @@ test("full workflow, snapshot isolation, PDF, payment and reboot", async () => {
     .post(b + "/1/record-payment")
     .send({ amount: 431 })
     .expect(409);
-  stop();
+  await stop();
   await start();
   expect((await O().get(o + "/1")).body.data.customer.name).toBe("Changed");
-  server.close();
-  server.closeAllConnections();
+
   expect((await B().get(b + "/by-order/1")).body.data).toMatchObject({
     name: "Example",
     status: "PAID",
@@ -243,20 +234,26 @@ test("full workflow, snapshot isolation, PDF, payment and reboot", async () => {
     .get(b + "/1/pdf")
     .expect(200);
 });
-test("unreachable upstream leaves no invoice", async () => {
-  server.close();
-  await B().post(b).send(input).expect(503);
+test("without a delivery an invoice cannot be generated", async () => {
+  await B().post(b).send(input).expect(409);
   expect((await B().get(b)).body.data.count).toBe(0);
 });
-test("malformed upstream response", async () => {
-  stop();
-  await start((_, r) => r.end('{"data":{}}'));
-  await B().post(b).send(input).expect(502);
+test("automatic draft is available with the Order database offline", async () => {
+  await complete();
+  order.db.db.close();
+  expect((await B().get(b + "/by-order/1")).body.data).toMatchObject({
+    name: "Example",
+    status: "DRAFT",
+  });
+  expect((await B().get(b + "/eligible-orders")).body.data.count).toBe(0);
 });
-test("upstream timeout", async () => {
-  stop();
-  await start(() => {}, 50);
-  await B().post(b).send(input).expect(503);
+test("legacy snapshots do not trigger a REST lookup", async () => {
+  bill.db.run(
+    "INSERT INTO completed_orders(orderId,eventId,correlationId,data,processedAt) VALUES(1,'old','old','{}',?)",
+    now(),
+  );
+  expect((await B().get(b + "/eligible-orders")).body.data.count).toBe(0);
+  await B().post(b).send(input).expect(409);
 });
 test("database writer contention returns 503 without partial records", async () => {
   const { DatabaseSync } = await import("node:sqlite");
@@ -272,17 +269,12 @@ test("database writer contention returns 503 without partial records", async () 
 });
 test("order service functions with invoice database closed", async () => {
   bill.db.db.close();
-  try {
-    await complete();
-    expect((await O().get("/api/v1/summary")).body.data.groups[0].n).toBe(1);
-  } finally {
-    bill = invoices(join(dir, "b.db"), origin, "http://localhost", 500);
-  }
+  await complete();
+  expect((await O().get("/api/v1/summary")).body.data.groups[0].n).toBe(1);
 });
 test("business name is snapshotted and duplicate payment is atomic", async () => {
-  await complete();
   await B().patch("/api/v1/settings").send({ business: "One" }).expect(200);
-  await B().post(b).send(input).expect(201);
+  await complete();
   await B().patch("/api/v1/settings").send({ business: "Two" }).expect(200);
   await B()
     .post(b + "/1/issue")

@@ -1,8 +1,8 @@
+import type { CompletedOrder, Events } from "../../../shared/bridge.js";
 import { check, now } from "../../../shared/model.js";
 import type { Store } from "../../../shared/db.js";
 import type { InvoiceModel } from "../models/invoice.model.js";
 import type { PaymentModel } from "../models/payment.model.js";
-import type { OrderClient } from "./orderClient.service.js";
 import {
   invoiceInput,
   paymentInput,
@@ -17,7 +17,7 @@ export class InvoiceService {
     private transaction: Pick<Store, "write">,
     private readonly invoices: InvoiceModel,
     private payments: PaymentModel,
-    private client: Pick<OrderClient, "fetchOrder">,
+    private hooks?: Events,
   ) {}
   list(query: Parameters<InvoiceModel["list"]>[0]) {
     return this.invoices.list(query);
@@ -44,25 +44,39 @@ export class InvoiceService {
   download(id: number) {
     return pdf(this.invoices.get(id));
   }
-  async create(input: unknown) {
-    const { orderId, dueDate } = invoiceInput.parse(input);
-    check(dueDate >= now().slice(0, 10), "Choose today or a future due date");
-    const order = await this.client.fetchOrder(orderId);
+  eligible(query: Parameters<InvoiceModel["eligible"]>[0]) {
+    return this.invoices.eligible(query);
+  }
+  // Both the signed receiver and manual recovery own a surrounding write transaction.
+  createDraft(order: CompletedOrder, dueDate?: string) {
     check(
-      order.status === "COMPLETED" && order.total > 0,
-      "Only completed orders with a positive balance are eligible",
+      !this.invoices.exists(order.id),
+      "This order already has an invoice",
       409,
     );
-    return this.transaction.write(() => {
+    const at = now();
+    const due =
+      dueDate ??
+      new Date(Date.parse(at) + 30 * 86400000).toISOString().slice(0, 10);
+    const id = this.invoices.snapshot(order, due, at);
+    this.invoices.log(id, null, "DRAFT", "Invoice generated");
+    this.hooks?.invoice(order.id);
+    return id;
+  }
+  create(input: unknown) {
+    const { orderId, dueDate } = invoiceInput.parse(input);
+    check(dueDate >= now().slice(0, 10), "Choose today or a future due date");
+    const result = this.transaction.write(() => {
+      const order = this.invoices.receivedOrder(orderId);
       check(
-        !this.invoices.exists(orderId),
-        "This order already has an invoice",
+        order,
+        "Invoice requires a completed order webhook with customer details. Check delivery and try again.",
         409,
       );
-      const id = this.invoices.snapshot(order, dueDate, now());
-      this.invoices.log(id, null, "DRAFT", "Invoice generated");
-      return this.invoices.detail(id);
+      return this.invoices.detail(this.createDraft(order, dueDate));
     });
+    void this.hooks?.flush();
+    return result;
   }
   transition(id: number, action: InvoiceAction, input: unknown) {
     return this.transaction.write(() => {

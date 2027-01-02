@@ -1,29 +1,17 @@
+import { gateway } from "./gateway.js";
 import { chromium } from "playwright";
-import { orders } from "../services/order/app.js";
-import { invoices } from "../services/invoice/app.js";
+import { setupRelay } from "./relay.js";
 import express from "express";
 import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
-const order = orders(":memory:", "http://localhost");
-const server = order.app.listen(0, "127.0.0.1");
-await once(server, "listening");
-const bill = invoices(
+const { order, bill, stop } = await setupRelay(
+  ":memory:",
   ":memory:",
   "http://localhost",
-  "http://127.0.0.1:" + (server.address() as AddressInfo).port,
-  3000,
 );
-const app = express();
-for (const [path, target] of [
-  ["order", order.app],
-  ["invoice", bill.app],
-] as const)
-  app.use("/" + path + "-api", (req, res, next) => {
-    req.url = "/api/v1" + req.url;
-    target(req, res, next);
-  });
+const app = gateway(order.app, bill.app);
 app.use(express.static("frontend/dist"));
 app.get("/{*rest}", (_, res) =>
   res.sendFile(resolve("frontend/dist/index.html")),
@@ -67,9 +55,7 @@ try {
   await step("Confirm order");
   await step("Start processing");
   await step("Complete order");
-  await link("Generate invoice");
-  await page.locator('select option[value="1"]').waitFor({ state: "attached" });
-  await click("Generate invoice");
+  await link("View invoice INV-00001");
   await step("Issue invoice");
   const download = page.waitForEvent("download");
   await link("Download PDF");
@@ -88,7 +74,5 @@ try {
 } finally {
   await browser.close();
   web.close();
-  server.close();
-  order.db.db.close();
-  bill.db.db.close();
+  await stop();
 }

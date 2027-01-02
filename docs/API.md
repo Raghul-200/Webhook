@@ -27,6 +27,7 @@ All order transitions accept an optional version for optimistic concurrency. Use
 
 | Method and path                   | Contract                                                              |
 | --------------------------------- | --------------------------------------------------------------------- |
+| GET /invoices/eligible-orders | Delivered, uninvoiced orders with customer snapshots. Supports page and limit. |
 | POST /invoices                    | orderId and dueDate in YYYY-MM-DD, today or later                     |
 | GET /invoices                     | Search invoice number, order number or customer name. Supports status |
 | GET /invoices/:id                 | Snapshot including items and payments                                 |
@@ -54,7 +55,9 @@ curl --json '{"customerId":1,"currency":"USD","notes":"","items":[{"name":"Binde
 curl --json '{"version":1}' "$o/orders/1/confirm"
 curl --json '{}' "$o/orders/1/process"
 curl --json '{}' "$o/orders/1/complete"
-curl --json '{"orderId":1,"dueDate":"2099-12-31"}' "$b/invoices"
+
+# Wait for the webhook to create the draft. Use the returned invoice ID below.
+curl "$b/invoices/by-order/1"
 curl --json '{}' "$b/invoices/1/issue"
 curl -f "$b/invoices/1/pdf" -o invoice.pdf
 curl --json '{"amount":2590}' "$b/invoices/1/record-payment"
@@ -65,4 +68,4 @@ The resulting invoice has subtotal 2500, discount 100, tax 190, total 2590 and s
 
 ## Error contract
 
-400 covers invalid JSON, fields, IDs, payments and dates. 403 rejects disallowed cross-site browser requests. 404 covers unknown endpoints and missing records. 409 covers conflicts including illegal transitions. 413 is the request size limit and 429 is rate limiting. 500 is an unexpected application error. 502 denotes invalid upstream data and 503 unavailable storage or upstream service. The app uses a single error string and does not expose traces.
+400 covers invalid JSON, fields, IDs, payments and dates. 403 rejects disallowed cross-site browser requests. 404 covers unknown endpoints and missing records. 409 covers conflicts including illegal transitions. 413 is the request size limit and 429 is rate limiting. 500 is an unexpected application error. A missing completion webhook or legacy snapshot without customer details returns 409. Storage failures return 503. The app uses a single error string and does not expose traces.

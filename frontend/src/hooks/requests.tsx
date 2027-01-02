@@ -49,6 +49,7 @@ export function useAction() {
   };
 }
 export function useChoices(path: string) {
+  const [refresh, setRefresh] = useState(0);
   const [rows, set] = useState<Doc[]>([]),
     [error, fail] = useState(""),
     [loaded, ready] = useState(false);
@@ -69,10 +70,14 @@ export function useChoices(path: string) {
         ready(true);
       }
     }
-    load().catch((e) => fail(e.message));
+    ready(false);
+    fail("");
+    load().catch((e) => {
+      if (active) fail(e.message);
+    });
     return () => {
       active = false;
     };
-  }, [path]);
-  return { rows, error, loaded };
+  }, [path, refresh]);
+  return { rows, error, loaded, reload: () => setRefresh((n) => n + 1) };
 }

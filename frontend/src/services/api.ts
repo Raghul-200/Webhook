@@ -16,7 +16,14 @@ export async function api<T = Doc>(
         }),
   });
   const json = await res.json().catch(() => null);
-  if (!res.ok || !json)
-    throw Error(json?.error || "Service unavailable. Please try again.");
+  if (!res.ok || !json) {
+    const error = json?.error;
+    const message = typeof error === "string" ? error : error?.message;
+    throw Error(
+      typeof message === "string" && message.trim()
+        ? message
+        : "Service unavailable. Please try again.",
+    );
+  }
   return json.data;
 }

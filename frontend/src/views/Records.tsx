@@ -1,4 +1,4 @@
-import { useState, useContext, useRef } from "react";
+import { useEffect, useState, useContext, useRef } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Download, Printer } from "lucide-react";
 import { states, bills } from "../../../shared/model";
@@ -140,6 +140,59 @@ const actions: Record<string, string> = {
   issue: "Issue invoice",
   "record-payment": "Record payment",
 };
+function InvoiceLink({ orderId }: { orderId: number }) {
+  const [invoice, setInvoice] = useState<Doc>();
+  const [retry, setRetry] = useState(0);
+  const [waiting, setWaiting] = useState(true);
+  useEffect(() => {
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    async function checkInvoice(attempt: number) {
+      try {
+        const draft = await api<Doc>("invoices/by-order/" + orderId);
+        if (active) {
+          console.info("[Ledgerly] Invoice found", {
+            orderId,
+            invoiceId: draft.id,
+            status: draft.status,
+          });
+          setInvoice(draft);
+        }
+      } catch {
+        if (!active) return;
+        if (attempt >= 10) {
+          console.warn("[Ledgerly] Invoice lookup timed out", { orderId });
+          setWaiting(false);
+        } else timer = setTimeout(() => checkInvoice(attempt + 1), 1500);
+      }
+    }
+    void checkInvoice(0);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [orderId, retry]);
+  if (invoice)
+    return (
+      <Link className="btn primary" to={"/invoices/" + invoice.id}>
+        View invoice {invoice.number}
+      </Link>
+    );
+  if (waiting) return <span role="status">Checking for invoice…</span>;
+  return (
+    <>
+      <span role="status">Invoice unavailable. Check webhook delivery.</span>
+      <button
+        onClick={() => {
+          setWaiting(true);
+          setRetry((n) => n + 1);
+        }}
+      >
+        Check again
+      </button>
+    </>
+  );
+}
 export function Detail({ kind }: { kind: string }) {
   const { id } = useParams(),
     path = kind + "/" + id,
@@ -152,11 +205,6 @@ export function Detail({ kind }: { kind: string }) {
     dialog = useRef<HTMLDialogElement>(null);
   const { notify } = useContext(Context),
     { run, message, busy } = useAction();
-  const linked = useData<Doc>(
-    kind === "orders" && v?.status === "COMPLETED"
-      ? "invoices/by-order/" + id
-      : "",
-  );
   if (!v) return <Wait error={error} />;
   if (edit)
     return (
@@ -226,19 +274,9 @@ export function Detail({ kind }: { kind: string }) {
             </button>
           </>
         )}
-        {!invoice &&
-          v.status === "COMPLETED" &&
-          (linked.data ? (
-            <Link className="btn" to={"/invoices/" + linked.data.id}>
-              {linked.data.number}
-            </Link>
-          ) : (
-            v.total > 0 && (
-              <Link className="btn primary" to={"/invoices/new?orderId=" + id}>
-                Generate invoice
-              </Link>
-            )
-          ))}
+        {!invoice && v.status === "COMPLETED" && v.total > 0 && (
+          <InvoiceLink key={v.id} orderId={v.id} />
+        )}
       </Heading>
       <article className="box flex justify-between flex-wrap gap-5">
         <div>
@@ -329,6 +367,9 @@ export function Detail({ kind }: { kind: string }) {
           <p>
             {v.number} · {cash(v.total, v.currency)}
           </p>
+          {action === "complete" && v.total > 0 && (
+            <p>Webhook delivery will create a draft invoice due in 30 days.</p>
+          )}
           {action === "record-payment" && (
             <label>
               Full amount received

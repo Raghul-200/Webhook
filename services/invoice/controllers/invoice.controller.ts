@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { filters } from "../../../shared/model.js";
 import { key, send } from "../../../shared/http.js";
 import type {
   InvoiceService,
@@ -13,8 +14,15 @@ export class InvoiceController {
   summary = (_: Request, r: Response) => send(r, this.service.summary());
   list = (q: Request, r: Response) =>
     send(r, this.service.list(invoiceQuery.parse(q.query)));
-  create = async (q: Request, r: Response) =>
-    send(r, await this.service.create(q.body), 201);
+  eligible = (q: Request, r: Response) =>
+    send(
+      r,
+      this.service.eligible(
+        filters.pick({ page: true, limit: true }).parse(q.query),
+      ),
+    );
+  create = (q: Request, r: Response) =>
+    send(r, this.service.create(q.body), 201);
   get = (q: Request, r: Response) =>
     send(r, this.service.detail(key.parse(q.params.id)));
   byOrder = (q: Request, r: Response) =>

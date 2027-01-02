@@ -4,3 +4,7 @@ dist/
 .pw
 .pgdata/
 *.log
+.npm-cache/
+*.sqlite*
+*.pem
+*.key

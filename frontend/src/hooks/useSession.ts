@@ -1,4 +1,5 @@
 import { useState, useEffect, type FormEvent } from "react";
+import { requestJson } from "../api/client";
 import { request } from "../api/auth.api";
 import { paths } from "../utils/routes";
 import type { User } from "../types/user.types";
@@ -29,7 +30,7 @@ export function useHomeSession() {
   return session;
 }
 
-export function useAuthForm(register: boolean) {
+export function useAuthForm(register: boolean, admin = false) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -40,9 +41,11 @@ export function useAuthForm(register: boolean) {
     setError("");
     try {
       const data = Object.fromEntries(new FormData(event.currentTarget));
-      const user = await request(register ? "register" : "login", data);
+      const user = admin
+        ? await requestJson<{ admin: true }>("/admin/login", data)
+        : await request(register ? "register" : "login", data);
       if (!user) throw Error("Could not start your session. Please try again.");
-      location.replace(paths.home);
+      location.replace(admin ? paths.adminHome : paths.home);
     } catch (err) {
       setError(
         !(err instanceof Error) || err instanceof TypeError

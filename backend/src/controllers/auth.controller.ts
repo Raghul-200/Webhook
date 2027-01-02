@@ -20,7 +20,10 @@ function authenticate(action: "login" | "register"): RequestHandler {
 export const register = authenticate("register");
 export const login = authenticate("login");
 export const me: RequestHandler = async (_, res) => {
-  res.json(await auth.me(res.locals.claims));
+  const user = await auth.me(res.locals.claims);
+  res.json(
+    env.ADMIN_USER_IDS.includes(user.id) ? { ...user, admin: true } : user,
+  );
 };
 export const logout: RequestHandler = async (_, res) => {
   await auth.logout(res.locals.claims);

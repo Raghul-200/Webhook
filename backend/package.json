@@ -6,7 +6,10 @@
     "dev": "tsx watch src/index.ts",
     "start": "node dist/index.js",
     "build": "tsc",
-    "test": "tsx --test tests/auth.test.ts"
+    "test": "tsx --test tests/*.test.ts && cd engine && node --test --test-timeout=30000 test/*.test.js",
+    "worker": "node --env-file-if-exists=.env engine/src/worker-entry.js",
+    "admin": "node --env-file-if-exists=.env engine/src/cli.js",
+    "import-sqlite": "node --env-file-if-exists=.env engine/scripts/import-sqlite.js"
   },
   "dependencies": {
     "express": "^5.3.0",
@@ -15,7 +18,9 @@
     "jsonwebtoken": "^9.0.3",
     "pg": "^8.23.1",
     "zod": "^4.6.7",
-    "dotenv": "^17"
+    "dotenv": "^17",
+    "ajv": "^8.17.1",
+    "ipaddr.js": "^2.2.0"
   },
   "devDependencies": {
     "typescript": "^5.9",
@@ -24,5 +29,8 @@
     "@types/express": "^5",
     "@types/jsonwebtoken": "^9",
     "@types/pg": "^8"
+  },
+  "engines": {
+    "node": "^22.19.0 || ^24.0.0"
   }
 }

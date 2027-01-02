@@ -1,3 +1,4 @@
+import { messagingRoutes } from "./messaging.js";
 import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
 import { authRoutes } from "./auth.routes.js";
@@ -8,15 +9,20 @@ import {
   listProjects,
   verifyProject,
   deleteProject,
+  updateProject,
 } from "../controllers/project.controller.js";
 
 const routes = Router();
 routes.use(requestContext, (req, res, next) => {
   res.set("Cache-Control", "no-store");
-  if (req.method === "POST" && !req.is("application/json"))
+  if (
+    (req.method === "POST" || req.method === "PATCH") &&
+    !req.is("application/json")
+  )
     return res.status(415).json({ error: "JSON required." });
   next();
 });
+routes.use(messagingRoutes);
 routes.route("/webhook/projects").get(listProjects).post(createProject);
 routes.post(
   "/webhook/projects/:id/verify",
@@ -29,6 +35,7 @@ routes.post(
   }),
   verifyProject,
 );
+routes.patch("/webhook/projects/:id", updateProject);
 routes.delete("/webhook/projects/:id", deleteProject);
 routes.use(["/api/v1/auth", "/api/auth"], authRoutes());
 routes.use(

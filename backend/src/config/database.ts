@@ -9,6 +9,9 @@ export async function initialize() {
     "002_login_activity.sql",
     "003_projects.sql",
     "004_domain_verification.sql",
+    "005_engine.sql",
+    "006_service_targets.sql",
+    "007_hookbridge.sql",
   ]) {
     const url = new URL("../../src/db/migrations/" + file, import.meta.url);
     await db.query(await readFile(url, "utf8"));

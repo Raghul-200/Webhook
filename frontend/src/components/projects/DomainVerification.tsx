@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   configured,
   verifyProject,
@@ -9,6 +9,8 @@ import example from "../../examples/verification.mjs?raw";
 import Icon from "../ui/Icon";
 
 export function VerificationStatus({ project }: { project: Project }) {
+  if (project.dnsStatus === "not_required")
+    return <span className="status skipped">DNS not required</span>;
   const success = configured(project);
   return (
     <span
@@ -19,7 +21,7 @@ export function VerificationStatus({ project }: { project: Project }) {
         size={14}
       />
       {success
-        ? "Configured"
+        ? "Domain verified"
         : project.verificationError
           ? "Verification failed"
           : "Pending verification"}
@@ -37,6 +39,14 @@ export default function DomainVerification({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [copy, setCopy] = useState("");
+  const current = useRef(true);
+  useEffect(() => {
+    current.current = true;
+    return () => {
+      current.current = false;
+    };
+  }, []);
+  if (project.dnsStatus === "not_required") return null;
   const code =
     example +
     `\ninstallVerification(app, "${project.domain}", "${project.id}");`;
@@ -48,7 +58,7 @@ export default function DomainVerification({
     try {
       const result = await verifyProject(project.id);
       if (!result) throw new Error("No result returned. Please retry.");
-      onCheck(result);
+      if (current.current) onCheck(result);
     } catch (e) {
       setError(
         e instanceof Error && !(e instanceof TypeError)

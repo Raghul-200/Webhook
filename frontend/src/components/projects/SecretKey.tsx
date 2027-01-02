@@ -48,22 +48,29 @@ export default function SecretKey({
             {copied === project.secretKey ? "Copied" : "Copy"}
           </button>
         </div>
-        <div className="domain-setup">
-          <div className="config-heading">
-            <h2>Configure {project.domain}</h2>
-            <VerificationStatus project={project} />
+        {project.domain ? (
+          <div className="domain-setup">
+            <div className="config-heading">
+              <h2>Configure {project.domain}</h2>
+              <VerificationStatus project={project} />
+            </div>
+            <p>
+              Set <code>WEBHOOK_SECRET</code> to this key in your backend’s
+              environment and restart the service. Keep it out of frontend code.
+            </p>
+            <button type="button" onClick={() => copy(assignment)}>
+              <Icon name={copied === assignment ? "check" : "copy"} size={16} />
+              {copied === assignment
+                ? "Copied environment variable"
+                : "Copy .env line"}
+            </button>
           </div>
+        ) : (
           <p>
-            Set <code>WEBHOOK_SECRET</code> to this key in your backend’s
-            environment and restart the service. Keep it out of frontend code.
+            IP-only projects skip domain verification. Keep this key if you plan
+            to add a domain later.
           </p>
-          <button type="button" onClick={() => copy(assignment)}>
-            <Icon name={copied === assignment ? "check" : "copy"} size={16} />
-            {copied === assignment
-              ? "Copied environment variable"
-              : "Copy .env line"}
-          </button>
-        </div>
+        )}
         {copied === "failed" && (
           <div role="alert">
             Clipboard unavailable. Select the key and copy it manually.
@@ -72,15 +79,23 @@ export default function SecretKey({
         <DomainVerification project={project} onCheck={onCheck} />
       </div>
       <div className="card-actions">
-        <label>
-          <input
-            type="checkbox"
-            checked={saved}
-            onChange={(event) => setSaved(event.target.checked)}
-          />
-          I’ve saved my secret key
-        </label>
-        <button className="primary" disabled={!saved} onClick={onDone}>
+        {project.domain ? (
+          <label>
+            <input
+              type="checkbox"
+              checked={saved}
+              onChange={(event) => setSaved(event.target.checked)}
+            />
+            I’ve saved my secret key
+          </label>
+        ) : (
+          <VerificationStatus project={project} />
+        )}
+        <button
+          className="primary"
+          disabled={!!project.domain && !saved}
+          onClick={onDone}
+        >
           Done
           <Icon name="check" />
         </button>

@@ -1,5 +1,5 @@
 {
-  "name": "webhook-login",
+  "name": "webhook",
   "private": true,
   "type": "module",
   "workspaces": [
@@ -7,16 +7,22 @@
     "backend"
   ],
   "scripts": {
-    "dev": "concurrently -k npm:backend npm:frontend",
+    "dev": "concurrently -k npm:backend npm:frontend npm:worker",
     "backend": "npm run dev -w backend",
     "frontend": "npm run dev -w frontend",
-    "start": "npm start -w backend",
+    "start": "concurrently -k npm:api npm:worker",
     "build": "npm run build --workspaces",
-    "test": "npm test -w backend"
+    "test": "npm test -w backend",
+    "worker": "npm run worker -w backend",
+    "admin": "npm run admin -w backend --",
+    "api": "npm start -w backend"
   },
   "dependencies": {},
   "devDependencies": {
     "concurrently": "^9",
     "prettier": "^3"
+  },
+  "engines": {
+    "node": "^22.19.0 || ^24.0.0"
   }
 }

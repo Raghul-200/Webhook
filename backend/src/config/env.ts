@@ -5,6 +5,18 @@ export const env = z
   .object({
     DATABASE_URL: z.string().url(),
     JWT_SECRET: z.string().min(32),
+    ADMIN_EMAIL: z.string().optional(),
+    ADMIN_PASSWORD: z.string().optional(),
+    ADMIN_USER_IDS: z
+      .string()
+      .default("")
+      .transform((value) =>
+        value
+          .split(",")
+          .map((id) => id.trim())
+          .filter(Boolean),
+      )
+      .pipe(z.array(z.uuid())),
     PORT: z.coerce.number().int().min(1).max(65535).default(3000),
     WEBHOOK_LOGIN_URL: z.url().optional(),
     WEBHOOK_REGISTER_URL: z.url().optional(),

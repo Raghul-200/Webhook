@@ -11,7 +11,7 @@ export default defineConfig(({ mode }) => {
       host: frontend.hostname,
       port: Number(frontend.port || 5173),
       strictPort: true,
-      fs: { allow: ["."] },
+      fs: { allow: [".", "../shared"] },
       proxy: {
         "/api": api.origin,
         [api.pathname + "/"]: {

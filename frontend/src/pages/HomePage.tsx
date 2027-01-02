@@ -7,6 +7,7 @@ import {
   type Verification,
 } from "../api/projects.api";
 import Icon from "../components/ui/Icon";
+import SetupGuide from "../components/projects/SetupGuide";
 import ProjectForm from "../components/projects/ProjectForm";
 import Projects from "../components/projects/Projects";
 import ProjectMenu, {
@@ -17,6 +18,8 @@ import { useHomeSession } from "../hooks/useSession";
 import type { User } from "../types/user.types";
 import { paths } from "../utils/routes";
 import "../styles/home.css";
+import "../styles/messaging.css";
+import AdminPage from "./AdminPage";
 
 export default function HomePage() {
   const user = useHomeSession();
@@ -29,7 +32,7 @@ function Workspace({ user }: { user: User }) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [view, setView] = useState<ProjectView>("All projects");
   const [screen, setScreen] = useState<
-    "loading" | "failed" | "projects" | "setup"
+    "loading" | "failed" | "projects" | "setup" | "admin"
   >("loading");
   const [panel, setPanel] = useState<"Setup guide" | "Account" | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -84,9 +87,17 @@ function Workspace({ user }: { user: User }) {
         hasKey={Boolean(created)}
         disabled={screen === "loading" || screen === "failed"}
         onSelect={showProjects}
+        adminOpen={screen === "admin"}
+        onAdmin={() => setScreen("admin")}
         onSetup={() => setScreen("setup")}
         onPanel={setPanel}
       />
+      {screen === "admin" &&
+        (user.admin ? (
+          <AdminPage />
+        ) : (
+          <main className="projects">Administrator access is required.</main>
+        ))}
       {screen === "loading" && (
         <main className="setup" role="status">
           Loading projects…
@@ -108,6 +119,17 @@ function Workspace({ user }: { user: User }) {
           hasKey={Boolean(created)}
           onCreate={() => setScreen("setup")}
           onCheck={updateCheck}
+          onUpdate={(project) => {
+            setProjects((items) =>
+              items.map((item) => (item.id === project.id ? project : item)),
+            );
+            setCreated((item) =>
+              item?.id === project.id
+                ? { ...project, secretKey: item.secretKey }
+                : item,
+            );
+            showProjects({ id: project.id });
+          }}
           onDelete={(id) => {
             setProjects((items) => items.filter((item) => item.id !== id));
             setCreated((item) => (item?.id === id ? null : item));
@@ -131,7 +153,8 @@ function Workspace({ user }: { user: User }) {
             <h1>{created ? "Your secret key" : "Create project"}</h1>
             <p>
               {created
-                ? "Project created for " + created.domain
+                ? "Project created for " +
+                  (created.domain ?? created.organizationName)
                 : "Connect your backend services to Webhook."}
             </p>
           </header>
@@ -152,6 +175,7 @@ function Workspace({ user }: { user: User }) {
 
       <dialog
         ref={dialog}
+        className={panel === "Setup guide" ? "setup-guide" : undefined}
         aria-labelledby="panel-title"
         onClose={() => setPanel(null)}
       >
@@ -162,39 +186,24 @@ function Workspace({ user }: { user: User }) {
           </button>
         </div>
         {panel === "Setup guide" && (
-          <ol className="instructions">
-            <li>
-              Enter your organization and the domain that will use the key, such
-              as example.com.
-            </li>
-            <li>
-              Enter a full backend URL for each service. Use{" "}
-              <strong>Add</strong> for more endpoints. You can register up to
-              10.
-            </li>
-            <li>
-              Select <strong>Next</strong> to save the project and generate its
-              secret key. Copy it before closing the page.
-            </li>
-            <li>
-              Set <code>WEBHOOK_SECRET</code> in your server’s environment. Keep
-              it out of browser code and source control.
-            </li>
-            <li>
-              Open <strong>Domain verification request</strong> for the route
-              and sample handler. Deploy it on your domain, then select{" "}
-              <strong>Verify</strong>.
-            </li>
-            <li>
-              Open <strong>Projects</strong> to retry verification, filter by{" "}
-              <strong>Configured</strong>, or delete a project.
-            </li>
-          </ol>
+          <SetupGuide
+            project={
+              screen === "setup"
+                ? (created ?? undefined)
+                : screen === "projects" && typeof view === "object"
+                  ? projects.find((p) => p.id === view.id)
+                  : undefined
+            }
+          />
         )}
         {panel === "Account" && (
           <>
             <strong>{user.name}</strong>
             <p>{user.email}</p>
+            <p>{user.admin ? "Administrator" : "Developer"}</p>
+            <p>
+              Account ID <code>{user.id}</code>
+            </p>
             <button className="secondary" onClick={signOut}>
               <Icon name="logout" />
               Sign out

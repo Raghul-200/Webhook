@@ -1,4 +1,9 @@
-# Webhook Login API
+# Webhook backend
+
+Use [the root guide](../README.md) to launch all processes. The session API below shares the Express listener with the bearer-authenticated HookBridge API under /v1. Each API keeps its own authentication, request limits and error format.
+
+GET /webhook/projects/:id/messaging returns the owner's current service status. POST to that path accepts connect, issue, revoke, stage, verify, subscribe, unsubscribe and replay. The [request validator](src/services/bridge.ts) defines each shape. The [engine adapter](engine/src/dashboard.js) uses the same catalog, credentials, ownership challenges and durable replay functions as the CLI and SDK. GET /webhook/admin and POST /webhook/admin/replay require a server-configured administrator. The developer UI polls the active project every five seconds and the admin view updates every ten seconds.
+
 
 Run npm.cmd run dev in this folder after installing dependencies from the root. src/index.ts initializes the schema and starts the listener. src/app.ts composes the Express application for both the server and tests.
 
@@ -8,7 +13,7 @@ Controllers handle HTTP, services manage JWT and password verification, validato
 
 ## Projects
 
-All /webhook/projects routes require a current session and operate on the owner’s projects. POST accepts JSON with an organizationName, a domain (hostname or localhost) and 1–10 unique HTTP(S) endpoints.
+All /webhook/projects routes require a current session and operate on the owner’s projects. POST accepts JSON with an organizationName, an optional domain (hostname or localhost) and 1–10 unique HTTP(S) endpoints. Bare host:port values default to HTTPS. PATCH /webhook/projects/:id updates saved settings. See [target configuration](../SERVICE_TARGETS.md) for examples and migration details.
 
     {
       "organizationName": "Example",
@@ -24,7 +29,7 @@ DELETE /webhook/projects/:id returns 204 after removing the project and cascadin
 
 ## Domain verification
 
-POST /webhook/projects/:id/verify with an empty JSON object triggers a synchronous check. The server reads the domain from the saved project. Public checks use HTTPS on port 443, reject non-public resolved addresses and redirects, and time out after six seconds. In development only, localhost uses loopback HTTP on LOCAL_VERIFICATION_PORT (default 4000).
+POST /webhook/projects/:id/verify with an empty JSON object triggers a synchronous check for projects with a domain. IP-only projects return dnsStatus=not_required without a network request. The server reads the domain from the saved project. Public checks use HTTPS on port 443, reject non-public resolved addresses and redirects, and time out after six seconds. In development only, localhost uses loopback HTTP on LOCAL_VERIFICATION_PORT (default 4000).
 
 The receiving server must handle POST /.well-known/webhook-verification. The JSON request contains the normalized domain, projectId and a fresh 32-byte challenge encoded as lowercase hex. Validate the domain and project ID against your own configuration. Derive the HMAC key as the raw SHA-256 bytes of the complete WEBHOOK_SECRET string. Compute HMAC-SHA256 over the following UTF-8 string with the placeholders substituted and no trailing newline.
 

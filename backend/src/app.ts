@@ -1,3 +1,4 @@
+import { bridge } from "./services/bridge.js";
 import express from "express";
 import helmet from "helmet";
 import routes from "./routes/index.js";
@@ -14,6 +15,12 @@ app.use(
     },
   }),
 );
+// Keep the complete SDK path and its own raw request limits. No session fallback.
+app.use(async (req, res, next) => {
+  if (req.path === "/v1" || req.path.startsWith("/v1/"))
+    return (await bridge()).api(req, res, next);
+  next();
+});
 if (env.NODE_ENV === "production") {
   app.use(express.static("../frontend/dist"));
   app.get(
@@ -24,6 +31,8 @@ if (env.NODE_ENV === "production") {
       "/login",
       "/register",
       "/account",
+      "/admin/login",
+      "/admin/home",
     ],
     (req, res, next) => {
       res.vary("Accept");

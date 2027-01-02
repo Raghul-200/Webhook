@@ -14,6 +14,8 @@ export default function ProjectMenu({
   disabled,
   onSelect,
   onSetup,
+  onAdmin,
+  adminOpen,
   onPanel,
 }: {
   user: User;
@@ -23,6 +25,8 @@ export default function ProjectMenu({
   disabled: boolean;
   onSelect: (view: ProjectView) => void;
   onSetup: () => void;
+  onAdmin: () => void;
+  adminOpen: boolean;
   onPanel: (panel: "Setup guide" | "Account") => void;
 }) {
   const drawer = useRef<HTMLDialogElement>(null);
@@ -79,6 +83,21 @@ export default function ProjectMenu({
         </button>
       </div>
       <div className="menu-list">
+        {user.admin && (
+          <button
+            className="menu-create"
+            disabled={disabled}
+            aria-current={adminOpen ? "page" : undefined}
+            onClick={() => {
+              drawer.current?.close();
+              onAdmin();
+              window.scrollTo(0, 0);
+            }}
+          >
+            <Icon name="shield" />
+            Admin operations
+          </button>
+        )}
         <div className="menu-heading">
           <Icon name="folder" size={21} />
           Projects
@@ -98,7 +117,7 @@ export default function ProjectMenu({
         <button
           className="menu-create"
           disabled={disabled}
-          aria-current={!view && !disabled ? "page" : undefined}
+          aria-current={!adminOpen && !view && !disabled ? "page" : undefined}
           onClick={() => select(null)}
         >
           <Icon name={hasKey ? "key" : "plus"} size={20} />
@@ -116,13 +135,17 @@ export default function ProjectMenu({
                     ? "page"
                     : undefined
                 }
-                title={project.organizationName + " · " + project.domain}
+                title={
+                  project.organizationName +
+                  " · " +
+                  (project.domain ?? "IP only")
+                }
                 onClick={() => select({ id: project.id })}
               >
                 <Icon name="building" size={18} />
                 <span>
                   <strong>{project.organizationName}</strong>
-                  <small>{project.domain}</small>
+                  <small>{project.domain ?? "IP only"}</small>
                 </span>
               </button>
             ))}

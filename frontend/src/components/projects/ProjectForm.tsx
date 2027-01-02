@@ -1,89 +1,104 @@
-import { useRef, useState, type FormEvent } from "react";
-import { createProject, type CreatedProject } from "../../api/projects.api";
+import { useRef, useState, useId, type FormEvent } from "react";
+import {
+  createProject,
+  updateProject,
+  type Project,
+  type CreatedProject,
+} from "../../api/projects.api";
+import { parseTarget, verificationDomain } from "../../../../shared/targets.js";
 import Icon from "../ui/Icon";
 
-export default function ProjectForm({
-  onCreate,
-}: {
-  onCreate: (project: CreatedProject) => void;
-}) {
-  const [endpoints, setEndpoints] = useState<string[]>([]);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
-  const full = endpoints.length >= 10;
+type Props =
+  | { project?: undefined; onCreate: (project: CreatedProject) => void }
+  | {
+      project: Project;
+      onUpdate: (project: Project) => void;
+      onCancel: () => void;
+    };
 
-  function readEndpoint() {
-    const field = input.current!;
-    const value = field.value.trim();
-    let url: URL;
-    try {
-      url = new URL(value);
-      if (
-        !/^https?:\/\/[^/\s]/i.test(value) ||
-        /[\s#\\]/.test(value) ||
-        url.username ||
-        url.password ||
-        url.href.length > 2048
-      )
-        throw new Error();
-    } catch {
-      field.setCustomValidity(
-        "Enter a full HTTP or HTTPS URL without credentials or a fragment.",
-      );
-      field.reportValidity();
-      return;
-    }
-    if (endpoints.includes(url.href)) {
-      field.setCustomValidity("This endpoint is already on the list.");
-      field.reportValidity();
-      return;
-    }
-    return url.href;
+function collect(values: string[]) {
+  const urls = values.map((value) => parseTarget(value).url.href);
+  if (new Set(urls).size !== urls.length)
+    throw new Error("Each endpoint must be unique.");
+  return urls;
+}
+function message(error: unknown) {
+  return error instanceof Error && !(error instanceof TypeError)
+    ? error.message
+    : "Connection failed. Please try again.";
+}
+
+export default function ProjectForm(props: Props) {
+  const project = props.project;
+  const [endpoints, setEndpoints] = useState(project?.endpoints ?? []);
+  const [domain, setDomain] = useState(project?.domain ?? "");
+  const [pending, setPending] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  const field = useId();
+  const full = endpoints.length === 10;
+  const entries =
+    pending.trim() || !endpoints.length ? [...endpoints, pending] : endpoints;
+  let hint =
+    "Use a URL or host:port. Enclose IPv6 in brackets. Bare targets use HTTPS.";
+  try {
+    const name = verificationDomain(domain, collect(entries));
+    hint += name
+      ? " Domain to verify: " + name + "."
+      : " IP only. DNS verification is not required.";
+  } catch {
+    /* Report incomplete input on Add or Save. */
   }
 
   function addEndpoint() {
-    const url = readEndpoint();
-    if (!url) return;
-    setEndpoints([...endpoints, url]);
-    input.current!.value = "";
-    input.current!.focus();
-    setError("");
-  }
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (busy) return;
-    const fields = new FormData(event.currentTarget);
-    let urls = endpoints;
-    if (!full && (input.current!.value.trim() || !endpoints.length)) {
-      const url = readEndpoint();
-      if (!url) return;
-      urls = [...endpoints, url];
-    }
-    setError("");
-    setBusy(true);
     try {
-      const project = await createProject({
-        organizationName: String(fields.get("organizationName")),
-        domain: String(fields.get("domain")),
-        endpoints: urls,
-      });
-      if (!project)
-        throw new Error("Couldn’t create the project. Please try again.");
-      onCreate(project);
+      setEndpoints(collect([...endpoints, pending]));
+      setPending("");
+      setError("");
+      input.current?.focus();
     } catch (err) {
-      setError(
-        err instanceof Error && !(err instanceof TypeError)
-          ? err.message
-          : "Connection failed. Please try again.",
-      );
+      setError(message(err));
+    }
+  }
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (busy) return;
+    setError("");
+    try {
+      const urls = collect(entries);
+      const data = {
+        organizationName: String(
+          new FormData(e.currentTarget).get("organizationName"),
+        ),
+        domain: verificationDomain(domain, urls),
+        endpoints: urls,
+      };
+      if (props.project) {
+        if (
+          props.project.endpoints.some((url, i) => url !== urls[i]) &&
+          !confirm(
+            "Changed or removed service positions lose their publish keys, receiver settings, incoming routes and queued deliveries. Save changes?",
+          )
+        )
+          return;
+        setBusy(true);
+        const saved = await updateProject(props.project.id, data);
+        if (!saved) throw new Error("Could not save changes.");
+        props.onUpdate(saved);
+      } else {
+        setBusy(true);
+        const created = await createProject(data);
+        if (!created) throw new Error("Could not create the project.");
+        props.onCreate(created);
+      }
+    } catch (err) {
+      setError(message(err));
       setBusy(false);
     }
   }
-
   return (
-    <form onSubmit={submit}>
+    <form onSubmit={submit} onChange={() => setError("")}>
       <fieldset className="project-body" disabled={busy}>
         <div className="identity">
           <label>
@@ -92,6 +107,7 @@ export default function ProjectForm({
               <Icon name="building" />
               <input
                 name="organizationName"
+                defaultValue={project?.organizationName}
                 required
                 maxLength={100}
                 autoComplete="organization"
@@ -101,42 +117,57 @@ export default function ProjectForm({
             </span>
           </label>
           <label>
-            Domain
+            Domain (optional)
             <span className="input-icon">
               <Icon name="globe" />
               <input
                 name="domain"
-                required
+                value={domain}
+                onChange={(e) => setDomain(e.target.value)}
                 maxLength={262}
                 autoComplete="off"
-                spellCheck={false}
                 autoCapitalize="none"
+                spellCheck={false}
                 placeholder="example.com"
               />
             </span>
           </label>
         </div>
+        <p>
+          Leave the domain blank for IP-only services. Otherwise the first
+          hostname is used if this field is blank.
+        </p>
         <div className="endpoint-group">
-          <label htmlFor="endpoint">Backend endpoints</label>
-          <p id="endpoint-hint">
-            Add the URLs where your services receive webhook events.
-          </p>
+          <label htmlFor={field}>Backend endpoints</label>
+          <p id={field + "-hint"}>{hint}</p>
           {endpoints.length > 0 && (
             <ul
               className="endpoint-list"
               aria-label="Added endpoints"
               aria-live="polite"
             >
-              {endpoints.map((url) => (
-                <li key={url}>
+              {endpoints.map((url, i) => (
+                <li key={i}>
                   <Icon name="link" size={17} />
-                  <span>{url}</span>
+                  <input
+                    aria-label={"Service " + (i + 1)}
+                    required
+                    maxLength={2048}
+                    value={url}
+                    spellCheck={false}
+                    onChange={(e) =>
+                      setEndpoints(
+                        endpoints.map((v, index) =>
+                          i === index ? e.target.value : v,
+                        ),
+                      )
+                    }
+                  />
                   <button
                     type="button"
                     aria-label={"Remove " + url}
                     onClick={() => {
-                      setEndpoints(endpoints.filter((item) => item !== url));
-                      input.current!.setCustomValidity("");
+                      setEndpoints(endpoints.filter((_, index) => i !== index));
                       setError("");
                     }}
                   >
@@ -150,20 +181,21 @@ export default function ProjectForm({
             <span className="input-icon">
               <Icon name="link" />
               <input
-                type="url"
-                id="endpoint"
+                id={field}
                 ref={input}
-                aria-describedby="endpoint-hint"
-                placeholder="https://example.com/hook"
+                type="text"
+                aria-describedby={field + "-hint"}
+                placeholder="api.example.com:8080 or [2001:db8::1]:8080"
+                autoComplete="off"
+                value={pending}
+                onChange={(e) => setPending(e.target.value)}
                 maxLength={2048}
                 spellCheck={false}
-                autoComplete="off"
-                required={endpoints.length === 0}
+                required={!endpoints.length}
                 disabled={full}
-                onInput={(event) => event.currentTarget.setCustomValidity("")}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.preventDefault();
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
                     addEndpoint();
                   }
                 }}
@@ -179,12 +211,23 @@ export default function ProjectForm({
         {error && <div role="alert">{error}</div>}
       </fieldset>
       <div className="card-actions">
-        <span>
-          <Icon name="key" size={17} />
-          Your secret key will be generated on the next step.
-        </span>
+        {props.project ? (
+          <button
+            type="button"
+            disabled={busy}
+            className="secondary"
+            onClick={props.onCancel}
+          >
+            Cancel
+          </button>
+        ) : (
+          <span>
+            <Icon name="key" size={17} />
+            Your secret key will be generated on the next step.
+          </span>
+        )}
         <button className="primary" disabled={busy}>
-          {busy ? "Creating…" : "Next"}
+          {busy ? "Saving..." : project ? "Save changes" : "Next"}
           <Icon name="arrow" size={19} />
         </button>
       </div>

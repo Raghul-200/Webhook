@@ -2,16 +2,17 @@ import { requestJson } from "./client";
 
 export interface ProjectInput {
   organizationName: string;
-  domain: string;
+  domain: string | null;
   endpoints: string[];
 }
 export interface Verification {
+  dnsStatus?: "not_required";
   checkedAt: string | null;
   verificationError: string | null;
 }
 export interface Project extends ProjectInput, Verification {
   id: string;
-  verificationUrl: string;
+  verificationUrl: string | null;
 }
 export interface CreatedProject extends Project {
   secretKey: string;
@@ -19,6 +20,9 @@ export interface CreatedProject extends Project {
 
 export function createProject(data: ProjectInput) {
   return requestJson<CreatedProject>("/projects", data);
+}
+export function updateProject(id: string, data: ProjectInput) {
+  return requestJson<Project>("/projects/" + id, data, "PATCH");
 }
 export function listProjects() {
   return requestJson<Project[]>("/projects");
@@ -30,5 +34,8 @@ export function deleteProject(id: string) {
   return requestJson<never>(`/projects/${id}`, undefined, "DELETE");
 }
 export function configured(project: Verification) {
-  return Boolean(project.checkedAt && !project.verificationError);
+  return (
+    project.dnsStatus === "not_required" ||
+    Boolean(project.checkedAt && !project.verificationError)
+  );
 }

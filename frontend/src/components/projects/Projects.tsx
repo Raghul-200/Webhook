@@ -1,3 +1,5 @@
+import ProjectForm from "./ProjectForm";
+import ProjectMessaging from "./Messaging";
 import { useRef, useState } from "react";
 import {
   configured,
@@ -16,14 +18,17 @@ export default function Projects({
   onCreate,
   onDelete,
   onCheck,
+  onUpdate,
 }: {
   projects: Project[];
   filter: ProjectView;
   hasKey: boolean;
   onCreate: () => void;
   onDelete: (id: string) => void;
+  onUpdate: (project: Project) => void;
   onCheck: (id: string, result: Verification) => void;
 }) {
+  const [editing, setEditing] = useState<string>();
   const [target, setTarget] = useState<Project>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -107,7 +112,7 @@ export default function Projects({
             </span>
             <div className="project-name">
               <h2>{project.organizationName}</h2>
-              <p>{project.domain}</p>
+              <p>{project.domain ?? "IP only"}</p>
             </div>
             <VerificationStatus project={project} />
             <button
@@ -123,36 +128,60 @@ export default function Projects({
               <Icon name="trash" />
             </button>
           </header>
-          <details
-            className="project-endpoints"
-            open={typeof filter !== "string"}
-          >
-            <summary>
-              <Icon name="link" size={16} />
-              Backend endpoints ({project.endpoints.length})
-              <Icon name="down" size={16} />
-            </summary>
-            <ul>
-              {project.endpoints.map((url) => (
-                <li key={url}>{url}</li>
-              ))}
-            </ul>
-          </details>
-          <DomainVerification
-            project={project}
-            onCheck={(result) => {
-              onCheck(project.id, result);
-              setNotice(
-                filter === "Pending" && configured(result)
-                  ? project.domain + " is now configured."
-                  : filter === "Configured" && !configured(result)
-                    ? project.domain +
-                      " moved to Pending. " +
-                      result.verificationError
-                    : "",
-              );
-            }}
-          />
+          {editing === project.id ? (
+            <ProjectForm
+              project={project}
+              onCancel={() => setEditing(undefined)}
+              onUpdate={(saved) => {
+                setEditing(undefined);
+                setNotice("Project settings saved.");
+                onUpdate(saved);
+              }}
+            />
+          ) : (
+            <>
+              <button
+                className="edit-targets"
+                onClick={() => {
+                  setEditing(project.id);
+                  setNotice("");
+                }}
+              >
+                Edit targets
+              </button>
+              <details
+                className="project-endpoints"
+                open={typeof filter !== "string"}
+              >
+                <summary>
+                  <Icon name="link" size={16} />
+                  Backend endpoints ({project.endpoints.length})
+                  <Icon name="down" size={16} />
+                </summary>
+                <ul>
+                  {project.endpoints.map((url) => (
+                    <li key={url}>{url}</li>
+                  ))}
+                </ul>
+              </details>
+              <DomainVerification
+                project={project}
+                onCheck={(result) => {
+                  onCheck(project.id, result);
+                  setNotice(
+                    filter === "Pending" && configured(result)
+                      ? project.domain + " is now configured."
+                      : filter === "Configured" && !configured(result)
+                        ? project.domain +
+                          " moved to Pending. " +
+                          result.verificationError
+                        : "",
+                  );
+                }}
+              />
+              <ProjectMessaging project={project} />
+            </>
+          )}
         </article>
       ))}
       <dialog
@@ -165,8 +194,9 @@ export default function Projects({
         <h2 id="delete-title">Delete project?</h2>
         <p>
           This permanently removes <strong>{target?.organizationName}</strong> (
-          {target?.domain}), its endpoints and verification record. Remove the
-          key from your backend separately.
+          {target?.domain ?? "IP only"}), its endpoints and verification record.
+          This revokes publishing keys and stops new deliveries. Delivery
+          history is retained. Remove secrets from your services separately.
         </p>
         {error && <div role="alert">{error}</div>}
         <div className="delete-actions">

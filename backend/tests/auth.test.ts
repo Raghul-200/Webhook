@@ -1,6 +1,7 @@
+import { flow } from "./messaging.js";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
 import { once } from "node:events";
@@ -28,18 +29,35 @@ test("verification connections require public addresses", async () => {
 });
 
 test("authentication lifecycle in a temporary table", async (t) => {
+  const { default: pg } = await import("pg");
+  const searchPath = "hb_auth_" + randomUUID().replaceAll("-", "");
+  const previousOptions = process.env.PGOPTIONS;
+  const previousKey = process.env.HB_MASTER_KEY;
+  process.env.PGOPTIONS = `-c search_path=${searchPath}`;
+  process.env.HB_MASTER_KEY = randomBytes(32).toString("hex");
+  const admin = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+  await admin.query(`CREATE SCHEMA "${searchPath}"`);
   const { db } = await import("../src/config/database.js");
   const { app } = await import("../src/app.js");
   const client = await db.connect();
+  await client.query(`SET search_path TO "${searchPath}"`);
   t.after(async () => {
     client.release(true);
     await db.end();
+    await admin.query(`DROP SCHEMA "${searchPath}" CASCADE`);
+    await admin.end();
+    if (previousOptions === undefined) delete process.env.PGOPTIONS;
+    else process.env.PGOPTIONS = previousOptions;
+    if (previousKey === undefined) delete process.env.HB_MASTER_KEY;
+    else process.env.HB_MASTER_KEY = previousKey;
   });
   for (const migration of [
     "001_initial_schema",
     "002_login_activity",
     "003_projects",
     "004_domain_verification",
+    "005_engine",
+    "006_service_targets",
   ]) {
     const sql = await readFile(
       new URL(`../src/db/migrations/${migration}.sql`, import.meta.url),
@@ -48,6 +66,11 @@ test("authentication lifecycle in a temporary table", async (t) => {
     await client.query(sql.replaceAll("CREATE TABLE", "CREATE TEMP TABLE"));
   }
   t.mock.method(db, "query", client.query.bind(client));
+  // PATCH uses its own transaction. Keep that transaction in the temporary schema.
+  t.mock.method(db, "connect", async () => ({
+    query: client.query.bind(client),
+    release() {},
+  }));
   const log = t.mock.method(console, "info", () => {});
   async function activity() {
     const { rows } = await client.query(
@@ -257,7 +280,11 @@ test("authentication lifecycle in a temporary table", async (t) => {
           {
             organizationName: "Demo",
             domain: "localhost",
-            endpoints: ["https://example.org/hooks"],
+            endpoints: [
+              "https://hooks.example/pay",
+              "https://hooks.example/orders",
+              "https://hooks.example/mail",
+            ],
           },
           cookie,
         )
@@ -284,6 +311,12 @@ test("authentication lifecycle in a temporary table", async (t) => {
           await call("projects/" + local.id + "/verify", 200, {}, cookie)
         ).json();
       }
+      await call(
+        "projects/" + local.id + "/messaging",
+        409,
+        { action: "connect" },
+        cookie,
+      );
       process.env.WEBHOOK_SECRET = "incorrect";
       assert.match((await check()).verificationError, /did not match/);
       process.env.WEBHOOK_SECRET = local.secretKey;
@@ -314,6 +347,21 @@ test("authentication lifecycle in a temporary table", async (t) => {
       env.NODE_ENV = "production";
       assert.match((await check()).verificationError, /public HTTPS/);
       assert.equal(requests.length, 4);
+      replay = false;
+      redirect = false;
+      env.NODE_ENV = "test";
+      assert.equal((await check()).verificationError, null);
+      await t.test(
+        "dashboard to SDK to three HTTPS services, admin replay, revocation and retirement",
+        async (t) =>
+          flow(
+            t,
+            call,
+            cookie,
+            local.id,
+            "http://127.0.0.1:" + (server.address() as AddressInfo).port,
+          ),
+      );
     },
   );
   await call("home", 401, undefined, cookie + "x");

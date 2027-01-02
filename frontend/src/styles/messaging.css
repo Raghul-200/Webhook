@@ -1,0 +1,213 @@
+.workspace.operator {
+  padding-left: 0;
+}
+.operator > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  background: white;
+  padding: 16px 4%;
+  border-bottom: 1px solid var(--line);
+}
+.operator > header strong {
+  color: var(--blue);
+  font-size: 18px;
+}
+.operator > header button.secondary {
+  width: auto;
+  margin: 0;
+}
+.operator > p {
+  text-align: center;
+  padding: 24px;
+}
+.bridge {
+  border-top: 1px solid var(--line);
+  padding: 20px 28px;
+  overflow-wrap: anywhere;
+}
+.bridge fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.bridge-toggle {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 0;
+  color: var(--blue);
+}
+.bridge-toggle svg:last-child {
+  margin-left: auto;
+}
+.bridge-toggle[aria-expanded="true"] svg:last-child {
+  transform: rotate(180deg);
+}
+.bridge-row,
+.bridge-tabs {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.bridge-row > * {
+  min-width: 0;
+}
+.bridge-row small,
+.bridge small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+.bridge-row button:last-child {
+  margin-left: auto;
+}
+.bridge button.primary,
+.bridge button.secondary {
+  width: auto;
+  margin: 0;
+  min-height: 36px;
+  height: auto;
+  padding: 8px 14px;
+}
+.bridge button:disabled,
+.bridge fieldset:disabled button {
+  opacity: 0.55;
+  cursor: default;
+}
+.bridge-tabs {
+  border-bottom: 1px solid var(--line);
+  gap: 0;
+}
+.bridge-tabs button {
+  padding: 10px 14px;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+}
+.bridge-tabs [aria-pressed="true"] {
+  color: var(--blue);
+  border-color: currentColor;
+}
+.bridge-item {
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+  padding-top: 12px;
+}
+.bridge code {
+  font-size: 13px;
+  white-space: normal;
+  color: #254679;
+}
+.bridge .bridge-secret {
+  border-radius: 10px;
+  padding: 16px;
+  background: #fff7e2;
+  margin: 12px 0;
+}
+.bridge-secret input {
+  font-family: monospace;
+  margin-bottom: 12px;
+}
+.bridge .route-form {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr 1fr auto;
+  align-items: end;
+  gap: 12px;
+}
+.bridge .route-form label {
+  min-width: 0;
+}
+.bridge input,
+.bridge select {
+  height: 40px;
+  font-size: 14px;
+}
+.bridge select {
+  width: 100%;
+  margin-top: 7px;
+  padding: 0 10px;
+  background: white;
+  border-radius: 8px;
+  border: 1px solid #cbd2df;
+  color: inherit;
+}
+.bridge pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.approval-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+.approval-item:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.approval-item > div:first-child {
+  min-width: 0;
+  flex: 1 1 280px;
+}
+.approval-item code {
+  display: block;
+  margin: 7px 0;
+  unicode-bidi: isolate;
+}
+.approval-item small {
+  margin-top: 4px;
+}
+.approvals .bridge-tabs {
+  flex-wrap: wrap;
+}
+.approvals [role="status"] {
+  color: var(--blue);
+  margin-bottom: 12px;
+}
+.operations .metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
+.operations .metrics .project-card {
+  padding: 20px;
+}
+.operations .metrics strong {
+  display: block;
+  font-size: 30px;
+  color: var(--blue);
+}
+.operations .bridge {
+  margin-top: 18px;
+}
+.operations h2 {
+  margin: 0;
+  font-size: 18px;
+}
+@media (max-width: 800px) {
+  .bridge {
+    padding: 18px;
+  }
+  .bridge .route-form,
+  .operations .metrics {
+    grid-template-columns: 1fr;
+  }
+  .bridge-tabs button {
+    padding: 9px;
+  }
+  .bridge-row button:last-child {
+    margin-left: 0;
+  }
+  .operations .metrics .project-card {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 18px;
+  }
+}
